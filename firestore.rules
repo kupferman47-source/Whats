@@ -1,0 +1,206 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 64 && slug.matches('^[a-z0-9-]+$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'kupferman47@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPublicLink(data) {
+      return data.keys().hasAll([
+        'slug', 'ownerId', 'title', 'subtitle', 'destinationPhone',
+        'defaultMessage', 'captureMode', 'buttonText', 'pixelId',
+        'metaEventName', 'isActive', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'slug', 'ownerId', 'title', 'subtitle', 'destinationPhone',
+        'defaultMessage', 'captureMode', 'buttonText', 'pixelId',
+        'metaEventName', 'isActive', 'createdAt', 'updatedAt'
+      ])
+      && isValidSlug(data.slug)
+      && isValidId(data.ownerId)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+      && data.subtitle is string && data.subtitle.size() <= 280
+      && data.destinationPhone is string && data.destinationPhone.size() >= 8 && data.destinationPhone.size() <= 20 && data.destinationPhone.matches('^[0-9]{8,20}$')
+      && data.defaultMessage is string && data.defaultMessage.size() <= 500
+      && data.captureMode in ['capture_lead', 'direct_redirect']
+      && data.buttonText is string && data.buttonText.size() >= 1 && data.buttonText.size() <= 60
+      && data.pixelId is string && data.pixelId.size() <= 32 && data.pixelId.matches('^[0-9]*$')
+      && data.metaEventName in ['Lead', 'Contact', 'CompleteRegistration', 'InitiateCheckout', 'Purchase', 'ViewContent']
+      && data.isActive is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidRedirectRecord(data) {
+      return data.keys().hasAll([
+        'linkSlug', 'linkTitle', 'ownerId', 'phoneNumber', 'phoneSha256',
+        'leadName', 'destinationPhone', 'captureType', 'pixelId',
+        'metaEventName', 'eventId', 'pixelFired', 'utmSource',
+        'utmMedium', 'utmCampaign', 'fbclid', 'exportedToMeta', 'notes', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'linkSlug', 'linkTitle', 'ownerId', 'phoneNumber', 'phoneSha256',
+        'leadName', 'destinationPhone', 'captureType', 'pixelId',
+        'metaEventName', 'eventId', 'pixelFired', 'utmSource',
+        'utmMedium', 'utmCampaign', 'fbclid', 'exportedToMeta', 'notes', 'createdAt'
+      ])
+      && isValidSlug(data.linkSlug)
+      && data.linkTitle is string && data.linkTitle.size() >= 1 && data.linkTitle.size() <= 120
+      && isValidId(data.ownerId)
+      && data.phoneNumber is string && data.phoneNumber.size() >= 8 && data.phoneNumber.size() <= 20 && data.phoneNumber.matches('^[0-9]{8,20}$')
+      && data.phoneSha256 is string && data.phoneSha256.size() == 64 && data.phoneSha256.matches('^[a-f0-9]{64}$')
+      && data.leadName is string && data.leadName.size() <= 100
+      && data.destinationPhone is string && data.destinationPhone.size() >= 8 && data.destinationPhone.size() <= 20 && data.destinationPhone.matches('^[0-9]{8,20}$')
+      && data.captureType in ['lead_phone', 'destination_direct']
+      && data.pixelId is string && data.pixelId.size() <= 32 && data.pixelId.matches('^[0-9]*$')
+      && data.metaEventName is string && data.metaEventName.size() >= 1 && data.metaEventName.size() <= 40
+      && data.eventId is string && data.eventId.size() >= 6 && data.eventId.size() <= 64 && data.eventId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.pixelFired is bool
+      && data.utmSource is string && data.utmSource.size() <= 100
+      && data.utmMedium is string && data.utmMedium.size() <= 100
+      && data.utmCampaign is string && data.utmCampaign.size() <= 120
+      && data.fbclid is string && data.fbclid.size() <= 200
+      && data.exportedToMeta is bool
+      && data.notes is string && data.notes.size() <= 300
+      && data.createdAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll(['defaultPixelId', 'defaultWhatsapp', 'businessName', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['defaultPixelId', 'defaultWhatsapp', 'businessName', 'createdAt', 'updatedAt'])
+      && data.defaultPixelId is string && data.defaultPixelId.size() <= 32 && data.defaultPixelId.matches('^[0-9]*$')
+      && data.defaultWhatsapp is string && data.defaultWhatsapp.size() <= 20 && data.defaultWhatsapp.matches('^[0-9]*$')
+      && data.businessName is string && data.businessName.size() <= 100
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /publicLinks/{slug} {
+      // Single-doc get is public so visitors clicking the redirect link can load destination config without logging in.
+      allow get: if isValidSlug(slug);
+      // Listing links is strictly scoped to the authenticated owner or admin.
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidSlug(slug)
+        && isValidPublicLink(incoming())
+        && incoming().slug == slug
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidSlug(slug)
+        && isValidPublicLink(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'destinationPhone', 'defaultMessage',
+          'captureMode', 'buttonText', 'pixelId', 'metaEventName', 'isActive', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified()
+        && isValidSlug(slug)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /redirects/{redirectId} {
+      // PII Protection: Only the link owner or admin can read, list, update, or delete captured numbers.
+      allow get: if isVerified()
+        && isValidId(redirectId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isVerified()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Public lead-capture dropbox: visitors from ads can write a capture record ONLY if bound to an active parent link.
+      allow create: if isValidId(redirectId)
+        && isValidRedirectRecord(incoming())
+        && incoming().exportedToMeta == false
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/publicLinks/$(incoming().linkSlug))
+        && get(/databases/$(database)/documents/publicLinks/$(incoming().linkSlug)).data.isActive == true
+        && get(/databases/$(database)/documents/publicLinks/$(incoming().linkSlug)).data.ownerId == incoming().ownerId
+        && get(/databases/$(database)/documents/publicLinks/$(incoming().linkSlug)).data.destinationPhone == incoming().destinationPhone;
+
+      allow update: if isVerified()
+        && isValidId(redirectId)
+        && isValidRedirectRecord(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().linkSlug == existing().linkSlug
+        && incoming().phoneNumber == existing().phoneNumber
+        && incoming().phoneSha256 == existing().phoneSha256
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['exportedToMeta', 'notes']);
+
+      allow delete: if isVerified()
+        && isValidId(redirectId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserSettings(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && (userId == request.auth.uid || isAdmin())
+        && isValidUserSettings(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'defaultPixelId', 'defaultWhatsapp', 'businessName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && adminId == request.auth.uid;
+      allow list, write: if false;
+    }
+  }
+}

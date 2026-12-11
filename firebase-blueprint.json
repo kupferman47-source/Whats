@@ -1,0 +1,286 @@
+{
+  "entities": {
+    "PublicLink": {
+      "title": "PublicLink",
+      "description": "Configuração pública de link de redirecionamento para WhatsApp e rastreamento Meta Pixel.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Identificador curto único usado na URL de redirecionamento."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do proprietário do link."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Título exibido na página de captura/redirecionamento."
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Texto auxiliar exibido antes do redirecionamento."
+        },
+        "destinationPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^[0-9]{8,20}$",
+          "description": "Número de WhatsApp de destino em dígitos E.164 (ex: 5511999999999)."
+        },
+        "defaultMessage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Mensagem pré-preenchida ao abrir o WhatsApp."
+        },
+        "captureMode": {
+          "type": "string",
+          "enum": ["capture_lead", "direct_redirect"],
+          "description": "Modo de operação: capturar WhatsApp do visitante ou redirecionamento direto."
+        },
+        "buttonText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Texto do botão principal de conversão."
+        },
+        "pixelId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "pattern": "^[0-9]*$",
+          "description": "ID do Meta Pixel para disparo de evento no redirecionamento."
+        },
+        "metaEventName": {
+          "type": "string",
+          "enum": ["Lead", "Contact", "CompleteRegistration", "InitiateCheckout", "Purchase", "ViewContent"],
+          "description": "Nome do evento padrão do Meta Pixel."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indica se o link de redirecionamento está ativo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora de criação (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora de atualização (serverTimestamp)."
+        }
+      },
+      "required": [
+        "slug",
+        "ownerId",
+        "title",
+        "subtitle",
+        "destinationPhone",
+        "defaultMessage",
+        "captureMode",
+        "buttonText",
+        "pixelId",
+        "metaEventName",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RedirectRecord": {
+      "title": "RedirectRecord",
+      "description": "Registro de redirecionamento para WhatsApp com número capturado, hash SHA-256 e parâmetros Meta Pixel.",
+      "type": "object",
+      "properties": {
+        "linkSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Slug do link que gerou o redirecionamento."
+        },
+        "linkTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Título do link no momento da conversão."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do proprietário que receberá os dados."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^[0-9]{8,20}$",
+          "description": "Número registrado (do lead ou de destino) em formato numérico E.164."
+        },
+        "phoneSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Hash SHA-256 do número em E.164 pronto para Meta Conversions API / Públicos."
+        },
+        "leadName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Nome opcional do visitante."
+        },
+        "destinationPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^[0-9]{8,20}$",
+          "description": "Número de WhatsApp de destino da campanha."
+        },
+        "captureType": {
+          "type": "string",
+          "enum": ["lead_phone", "destination_direct"],
+          "description": "Origem do número registrado."
+        },
+        "pixelId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "pattern": "^[0-9]*$",
+          "description": "Meta Pixel ID disparado."
+        },
+        "metaEventName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Evento Meta Pixel disparado."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID de deduplicação para Meta Pixel & CAPI."
+        },
+        "pixelFired": {
+          "type": "boolean",
+          "description": "Se o evento fbq foi disparado no navegador."
+        },
+        "utmSource": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "utmMedium": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "utmCampaign": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "fbclid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "exportedToMeta": {
+          "type": "boolean",
+          "description": "Se já foi exportado para o Gerenciador de Anúncios da Meta."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "linkSlug",
+        "linkTitle",
+        "ownerId",
+        "phoneNumber",
+        "phoneSha256",
+        "leadName",
+        "destinationPhone",
+        "captureType",
+        "pixelId",
+        "metaEventName",
+        "eventId",
+        "pixelFired",
+        "utmSource",
+        "utmMedium",
+        "utmCampaign",
+        "fbclid",
+        "exportedToMeta",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Preferências padrão do anunciante para links e Meta Pixel.",
+      "type": "object",
+      "properties": {
+        "defaultPixelId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "pattern": "^[0-9]*$"
+        },
+        "defaultWhatsapp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "pattern": "^[0-9]*$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["defaultPixelId", "defaultWhatsapp", "businessName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/publicLinks/{slug}": {
+      "schema": { "$ref": "#/entities/PublicLink" },
+      "description": "Links públicos de redirecionamento para WhatsApp."
+    },
+    "/redirects/{redirectId}": {
+      "schema": { "$ref": "#/entities/RedirectRecord" },
+      "description": "Registros de redirecionamentos e números capturados para uso no Meta Pixel."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Configurações privadas do usuário."
+    }
+  }
+}
